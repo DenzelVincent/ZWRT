@@ -153,7 +153,7 @@ static void ensure_pon_netdev_up(void)
 #endif
 }
 
-#define MAX_CALIB_MOUNTS	5U
+#define MAX_CALIB_MOUNTS	6U
 
 struct calib_mount {
 	char dir[256];
@@ -1458,6 +1458,31 @@ static void mount_all_calib_sources(struct calib_mount mounts[MAX_CALIB_MOUNTS],
 		}
 	}
 #endif
+	/*
+	 * Last-resort source: a hand-provisioned OEM calibration tree on the
+	 * rootfs. Always appended after the flash sources: the find helpers
+	 * return the first match in mount order, so intact factory data still
+	 * wins and this tree is only consulted when no mounted partition can
+	 * satisfy the detected chip (e.g. factory calib wiped or overwritten
+	 * by a third-party firmware while the partition still carries JFFS2).
+	 */
+	if (nmnts < MAX_CALIB_MOUNTS) {
+		char fb_dir[384];
+		const char *fb = zc_rel_path(ZTE_PON_CALIB_FALLBACK_DIR, fb_dir,
+					     sizeof(fb_dir));
+		struct stat st;
+
+		if (stat(fb, &st) == 0 && S_ISDIR(st.st_mode)) {
+			snprintf(mounts[nmnts].dir, sizeof(mounts[nmnts].dir),
+				 "%s", fb);
+			snprintf(mounts[nmnts].part_idx,
+				 sizeof(mounts[nmnts].part_idx), "local");
+			snprintf(mounts[nmnts].part_name,
+				 sizeof(mounts[nmnts].part_name), "zte-pon-calib");
+			mounts[nmnts].mounted = false;
+			nmnts++;
+		}
+	}
 	*nmnts_out = nmnts;
 }
 
@@ -1520,7 +1545,8 @@ int zte_pon_calibrate_main(int argc, char **argv)
 					       bus, 0, apd_head, a2_60, true);
 			goto out_cleanup;
 		}
-		fprintf(stderr, "zte-pon-calibrate: no valid JFFS2 calibration MTD partition available\n");
+		fprintf(stderr, "zte-pon-calibrate: no valid JFFS2 calibration MTD partition available and no %s fallback tree\n",
+			ZTE_PON_CALIB_FALLBACK_DIR);
 		write_calib_state_file("missing",
 				       chip_name_from_sel(live_chip_sel),
 				       "none", "missing", "missing", "none",

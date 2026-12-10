@@ -71,3 +71,18 @@ sysupgrade -n /tmp/immortalwrt-zte-zx279133-skyworth_sk-d840n-squashfs-sysupgrad
 | `usercfg` | `0x04c00000` | `8 MiB` | 原厂配置与校准备份（RO） |
 | `middleware` | `0x05400000` | `4 MiB` | 原厂中间件区（RO） |
 | `wlan` | `0x05800000` | `4 MiB` | 原厂校准数据区（RO） |
+
+---
+
+## 五、校准数据丢失的补救（`/etc/zte-pon-calib`）
+
+若上述校准分区在刷入 ZWRT **之前**已被其他固件覆盖（`cat /var/run/zte-pon-calib.state` 显示 `calib_status=missing`），固件会把 rootfs 上的 `/etc/zte-pon-calib` 作为**最后候选**：分区扫描按原厂分区优先，只在所有已挂载分区里都找不到匹配当前芯片的校准数据时才使用它，不会覆盖完好的原厂数据。
+
+1. 从原厂备份中提取校准文件，放入 `/etc/zte-pon-calib`，目录结构与 `wlan` 分区一致，按芯片类型放置其中一组：
+   - **UX3361 / UX3360**：`GN28L95_datas/UX3361.ini`（UX3360 为 `GN28L95_datas/UX3360.ini`），以及 `GN28L95_datas_backup/BOB_CHIP_SELECT`（或根目录 `BOB_CHIP_SELECT`）。
+   - **GN28L95 / GN28L96 / GN28L97 ASCII LUT**：`GN28L95_datas/A2_Lower.txt` + `A2_Table_2.txt`（GN28L96/97 为 `A2_Table_80.txt`）。
+   - **bin 形式（1024 / 1028 字节）**：`bob_GN28L95_gpon.bin` / `bob_GN28L96_epon.bin` 等，放根目录或 `bob/` 子目录。
+2. 重启后检查 `cat /var/run/zte-pon-calib.state`：`calib_status=applied`（或 `already_calibrated`）且 `calib_source=/etc/zte-pon-calib/...` 即恢复成功。
+
+> [!NOTE]
+> 校准状态文件位于 tmpfs，每次启动都会重新执行校准（`pon.main.auto_calibrate=1` 时）；确认恢复后该目录可长期保留。常规升级（保留配置）会通过 `keep.d` 保留该目录；`sysupgrade -n`（不保留配置）会清空 overlay，需重新放入。此前网上教程要求手工编辑 `/etc/init.d/zte-pond` 并导出 `ZTE_CALIB_MOCK_DIR` 的做法已不再需要。

@@ -171,6 +171,8 @@ struct zte_pon_epon_info {
 #define ZTE_PON_FACTORY_CACHE		"/tmp/zte-pon-factory"
 #define ZTE_PON_CALIB_LOCK		"/var/lock/zte-pon-calib.lock"
 #define ZTE_PON_CALIB_STATE		"/var/run/zte-pon-calib.state"
+/* Hand-provisioned fallback calibration tree on rootfs (see pon_calibrate.c) */
+#define ZTE_PON_CALIB_FALLBACK_DIR	"/etc/zte-pon-calib"
 
 #define ZTE_MAX_MIBS			512U
 #define ZTE_MAX_ATTRS			16U
