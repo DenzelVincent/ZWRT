@@ -1,13 +1,19 @@
 #!/bin/sh
-# Fresh installs use Design. Migrate the previous board-default Bootstrap once,
-# while preserving another theme selected by the user across upgrades.
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# First boot: make Argon the default LuCI theme. luci-theme-design's
+# uci-defaults runs after argon's and rewrites mediaurlbase back to design,
+# so this one-shot script runs last (99) and pins mediaurlbase to argon.
+# Bootstrap/Design stay registered and selectable; the marker keeps this
+# one-shot so a theme the user picks later is not overridden.
+
 marker="$(uci -q get luci.main.zx279133_theme)"
-[ "$marker" = design-v1 ] && exit 0
-uci -q get luci.themes.Design >/dev/null || exit 0
-current="$(uci -q get luci.main.mediaurlbase)"
-if [ -z "$marker" ] || { [ "$marker" = 1 ] && [ "$current" = /luci-static/bootstrap ]; }; then
-	uci -q set luci.main.mediaurlbase=/luci-static/design
-fi
-uci -q set luci.main.zx279133_theme=design-v1
+[ "$marker" = argon-v1 ] && exit 0
+
+# Nothing to do when Argon is not installed.
+uci -q get luci.themes.Argon >/dev/null 2>&1 || exit 0
+
+uci -q set luci.main.mediaurlbase=/luci-static/argon
+uci -q set luci.main.zx279133_theme='argon-v1'
 uci -q commit luci
 exit 0

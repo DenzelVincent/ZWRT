@@ -5,12 +5,22 @@
 # the marker is kept in /etc/config/system, which sysupgrade preserves, so a
 # later firmware upgrade does not undo user choices.
 
+# 旧镜像把 luci.main.lang 写成 zh_cn，而 luci 25.x 的语言码是 zh_Hans；
+# 这里在 marker 之前先迁移一次，保留配置升级后界面语言才不会回落成“自动”。
+case "$(uci -q get luci.main.lang)" in
+zh_cn|zh-cn)
+	uci -q set luci.main.lang='zh_Hans'
+	uci -q commit luci
+	;;
+esac
+
 [ "$(uci -q get system.@system[0].sr1010_defaults)" = 1 ] && exit 0
 
-# Chinese interface and Beijing time (theme is selected by 99-zx279133-theme).
+# Chinese interface and Beijing time (theme comes from luci-theme-argon's
+# own 30_luci-theme-argon uci-default).
 uci -q set system.@system[0].timezone='CST-8'
 uci -q set system.@system[0].zonename='Asia/Shanghai'
-uci -q set luci.main.lang='zh_cn'
+uci -q set luci.main.lang='zh_Hans'
 
 # Hardware flow offloading. fw4 resolves the bridge ports behind br-lan, checks
 # that the kernel accepts a hardware flowtable on them and otherwise falls back
