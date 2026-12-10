@@ -172,6 +172,15 @@ else
 		ucidef_set_interfaces_lan_wan "$lan_devs" "$wan_dev"
 	else
 		ucidef_set_interface_lan "$lan_devs"
+		# PON netdev has no DT port label, so declare it from the DT `pon` node
+		# (available in preinit, before the PON driver module creates the
+		# netdev).  board.json then carries wan/pon, which is what LuCI's port
+		# status enumerates.  Protocol stays `none` here so config_generate
+		# emits no pppoe credential placeholders and no static wan6;
+		# uci-defaults/20_zte-default-wan turns the stub into PPPoE on first boot.
+		if dt_node_enabled "$NPPT_DT/pon"; then
+			ucidef_set_interface_wan "pon" "none"
+		fi
 	fi
 fi
 
