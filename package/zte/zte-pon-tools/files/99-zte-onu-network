@@ -14,8 +14,13 @@ esac
 
 uci -q set network.lan.device=br-lan
 uci -q set network.lan.proto=static
-uci -q set network.lan.ipaddr=192.168.1.1
-uci -q set network.lan.netmask=255.255.255.0
+
+# LAN IP 以 config_generate 生成的出厂值为准 (编译侧可改它的兜底 IP); 只有它没
+# 生成时才兜底, 否则这里写死的 192.168.1.1 会把出厂 IP 盖掉。
+if [ -z "$(uci -q get network.lan.ipaddr)" ]; then
+	uci -q set network.lan.ipaddr=192.168.1.1
+	uci -q set network.lan.netmask=255.255.255.0
+fi
 
 if [ -e /proc/device-tree/chosen/zte,sg351-safe-network ] || \
    [ -e /proc/device-tree/chosen/zte,onu-safe-network ]; then
