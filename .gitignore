@@ -34,5 +34,6 @@ TAGS*~
 git-src
 .project
 .cproject
+.idea/
 .ccache
 .vscode*
