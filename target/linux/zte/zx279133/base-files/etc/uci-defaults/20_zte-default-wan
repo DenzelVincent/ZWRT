@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# ZX279133 PON boards have no DT-labelled wan port, so board.d only sets up
+# br-lan and a fresh install comes without a WAN interface. Once kmodloader
+# has brought the PON netdev up, add the stock ZTE default WAN over `pon`:
+# PPPoE with IPv6CP enabled (ipv6=auto; netifd then creates wan_6 dynamically,
+# so no static wan6 section is needed), 5/1 LCP keepalive for automatic
+# redial and norelease to keep the delegated prefix stable across restarts.
+# Credentials are per-ISP and deliberately left unset. Router boards declare
+# their wan in board.json and user-configured wan is never touched.
+#
+# Runs on first boot after install/factory reset, and once after a
+# keep-config sysupgrade while the new script has not been applied yet.
+
+[ -f /etc/board.json ] || exit 0
+command -v jsonfilter >/dev/null 2>&1 || exit 0
+
+# Router boards declare their wan in board.json; nothing to do there.
+jsonfilter -i /etc/board.json -e '@.network.wan' >/dev/null 2>&1 && exit 0
+
+# Never touch a wan the user already configured.
+uci -q get network.wan >/dev/null 2>&1 && exit 0
+
+# Only boards that actually expose the PON netdev.
+[ -e /sys/class/net/pon ] || exit 0
+
+uci -q batch <<-EOF
+	set network.wan='interface'
+	set network.wan.device='pon'
+	set network.wan.proto='pppoe'
+	set network.wan.ipv6='auto'
+	set network.wan.keepalive='5 1'
+	set network.wan.norelease='1'
+	commit network
+EOF
+
+exit 0
